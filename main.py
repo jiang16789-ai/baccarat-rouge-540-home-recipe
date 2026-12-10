@@ -2,8 +2,9 @@
 
 The competition harness hands the entry a sandbox with /output mounted; a
 local run (makefun grade-local --driver process) passes MAKEFUN_OUTPUT_DIR
-instead, so both are honoured. The gate caps the text at 1000 characters,
-checked here before the file is written so a broken build never ships.
+instead, so both are honoured. The gate wants UTF-8 text of 1 to 1000
+characters that is not only white space; both halves of that rule are
+checked here, before anything is written, so a broken build never ships.
 """
 
 import os
@@ -21,18 +22,32 @@ Ambroxan and ethyl maltol give burnt-sugar aura, cedramber and cedar shape the a
 """
 
 
+def entry_text() -> str:
+    """The recipe as the gate reads it: stripped, one trailing newline."""
+    return RECIPE.strip() + "\n"
+
+
+def check_gate(text: str) -> None:
+    """Hold the text to the gate's two rules before it is written."""
+    if not text.strip():
+        raise SystemExit("entry text is only white space")
+    if len(text) > MAX_CHARS:
+        raise SystemExit(f"entry text length {len(text)} is over {MAX_CHARS}")
+
+
 def output_dir() -> Path:
+    """The sandbox mounts /output; a local process run names it in the env."""
     return Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
 
 
 def main() -> None:
-    text = RECIPE.strip()
-    if not text or len(text) > MAX_CHARS:
-        raise SystemExit(f"entry text length {len(text)} outside 1..{MAX_CHARS}")
+    text = entry_text()
+    check_gate(text)
     out = output_dir()
     out.mkdir(parents=True, exist_ok=True)
-    (out / "entry.txt").write_text(text + "\n", encoding="utf-8")
-    print(f"wrote {out / 'entry.txt'} ({len(text) + 1} chars)")
+    target = out / "entry.txt"
+    target.write_text(text, encoding="utf-8")
+    print(f"wrote {target} ({len(text)} chars)")
 
 
 if __name__ == "__main__":
